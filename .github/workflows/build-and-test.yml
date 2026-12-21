@@ -14,7 +14,8 @@ jobs:
           python-version: "3.12"
 
       - name: Install flake8
-        run: pip install flake8==7.3.0
+        # Keep in step with FLAKE8_VERSION in python.mk.
+        run: pip install flake8==7.5.0
 
       - name: Lint
         run: flake8
@@ -28,8 +29,15 @@ jobs:
         run: docker build -t french_tutor:ci .
 
       - name: Smoke-test the image
+        # Runs the image's own CMD and fails unless /api/health answers.
         run: |
-          docker run -d --name french_tutor-smoke -p 8000:8080 \
-            -e OPENAI_API_KEY=placeholder-not-used-by-these-checks \
-            french_tutor:ci \
-            make runserver
+          docker run -d --name french_tutor-smoke -p 8000:8080 french_tutor:ci
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8000/api/health; then
+              echo; echo "healthy after ${i}s"; exit 0
+            fi
+            sleep 1
+          done
+          echo "container did not answer /api/health"
+          docker logs french_tutor-smoke
+          exit 1

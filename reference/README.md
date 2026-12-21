@@ -1,7 +1,7 @@
 # Reference programs
 
 The original command-line tutors that the web modules are modelled on. They use a
-local microphone and speakers through PyAudio. They are **not** part of the
+local microphone and speakers through PyAudio. They are not part of the
 deployed web app and are not installed in its Docker image.
 
 | Program | Web module it became |

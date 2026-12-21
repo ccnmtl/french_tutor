@@ -1,15 +1,15 @@
 VE ?= ./ve
 REQUIREMENTS ?= requirements.txt
-SYS_PYTHON ?= python
+SYS_PYTHON ?= python3.12
 PY_SENTINAL ?= $(VE)/sentinal
 PIP ?= $(VE)/bin/pip
 PYTHON ?= $(VE)/bin/python
 FLAKE8 ?= $(VE)/bin/flake8
 
-FLAKE8_VERSION ?= 7.4.1
+# Keep in step with the version pinned in .github/workflows/build-and-test.yml.
+FLAKE8_VERSION ?= 7.5.0
 
-INTERFACE ?= 127.0.0.1
-LOAD_ENV = set -a && . ./.env && set +a
+APP_PORT ?= 8000
 
 $(PY_SENTINAL): $(REQUIREMENTS)
 	rm -rf $(VE)
@@ -19,16 +19,19 @@ $(PY_SENTINAL): $(REQUIREMENTS)
 	$(PIP) install flake8==$(FLAKE8_VERSION)
 	touch $@
 
-flake8: $(PY_SENTINAL)
-	$(FLAKE8) french_tutor
-
+# Development server on the host, with auto-reload. Reads .env if present.
 runserver: $(PY_SENTINAL)
-	$(PYTHON) -m http.server 8000
+	$(VE)/bin/flask --app app run --debug --port $(APP_PORT)
+
+flake8: $(PY_SENTINAL)
+	$(FLAKE8)
+
+# The full container, as it runs when deployed.
+docker:
+	docker compose up --build
 
 clean:
 	rm -rf $(VE)
-	rm -rf node_modules
-	rm -rf static/dist
-	find . -name '*.pyc' -exec rm {} \;
+	find . -name '*.pyc' -delete
 
-.PHONY: flake8 migrate verify runserver shell clean
+.PHONY: runserver flake8 docker clean

@@ -19,3 +19,7 @@ updates:
   ignore:
   - dependency-name: "*"
     update-types: ["version-update:semver-patch"]
+  # Python is pinned to 3.12 to match novice and CI; binary wheels lag new
+  # releases. Move to a new Python deliberately, not from a bot PR.
+  - dependency-name: "docker/library/python"
+    update-types: ["version-update:semver-major", "version-update:semver-minor"]

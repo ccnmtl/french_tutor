@@ -1,9 +1,6 @@
 """Gunicorn configuration.
 
-Keeps successful ALB health checks out of the access log. The ALB probes
-/api/health every 30 seconds, so without this a real error scrolls out of the
-log window within days. Set LOG_HEALTHCHECKS=true to see them again, which is
-the quickest way to confirm the ALB is reaching the container at all.
+Keeps successful ALB health checks out of the access log.
 """
 import logging
 import os

@@ -11,10 +11,9 @@ jobs:
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: "3.12"
+          python-version: "3.15"
 
       - name: Install flake8
-        # Keep in step with FLAKE8_VERSION in python.mk.
         run: pip install flake8==7.5.0
 
       - name: Lint
@@ -29,7 +28,6 @@ jobs:
         run: docker build -t french_tutor:ci .
 
       - name: Smoke-test the image
-        # Runs the image's own CMD and fails unless /api/health answers.
         run: |
           docker run -d --name french_tutor-smoke -p 8000:8080 french_tutor:ci
           for i in $(seq 1 30); do

@@ -6,8 +6,12 @@
 # timeout instead of shutting down cleanly.
 set -e
 
+# --no-control-socket: gunicorn 27's control interface puts a socket under
+# $HOME/.gunicorn, and the non-root `app` user has no home directory. Nothing
+# here uses that interface
 exec gunicorn \
   --config /app/gunicorn.conf.py \
+  --no-control-socket \
   --bind "0.0.0.0:${PORT:-8080}" \
   --workers "${WORKERS:-3}" \
   --threads "${THREADS:-8}" \

@@ -1,0 +1,11 @@
+# Dependencies for the command-line reference programs in this folder only.
+# The web app does not use these; see ../requirements.txt for the app.
+#
+# pyaudio needs the PortAudio headers first:
+#   macOS:  brew install portaudio
+#   Debian: apt-get install portaudio19-dev
+openai
+pyaudio==0.2.14
+python-dotenv
+rich==15.0.0
+websockets

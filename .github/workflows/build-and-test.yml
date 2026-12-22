@@ -1,23 +1,29 @@
 name: build-and-test
-on: [push]
+on: [push, workflow_dispatch]
 
 jobs:
-  lint:
+  build:
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        python-version: ["3.15"]
+        node-version: [24.x]
     steps:
       - uses: actions/checkout@v7
 
       - name: Set up Python
         uses: actions/setup-python@v7
         with:
-          python-version: "3.15"
+          python-version: ${{ matrix.python-version }}
 
-      - name: Install flake8
-        run: pip install flake8==7.5.0
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node-version }}
 
-      - name: Lint
-        run: flake8
+      - name: Build with Makefile
+        run: make
 
   docker:
     runs-on: ubuntu-26.04
@@ -32,7 +38,12 @@ jobs:
           docker run -d --name french_tutor-smoke -p 8000:8080 french_tutor:ci
           for i in $(seq 1 30); do
             if curl -sf http://127.0.0.1:8000/api/health; then
-              echo; echo "healthy after ${i}s"; exit 0
+              echo; echo "healthy after ${i}s"
+              curl -sf http://127.0.0.1:8000/smoketest/ | head -1 | grep -qx PASS \
+                && echo "smoketest PASS" && exit 0
+              echo "smoketest did not PASS"
+              curl -s http://127.0.0.1:8000/smoketest/
+              exit 1
             fi
             sleep 1
           done

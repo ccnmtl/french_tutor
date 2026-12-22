@@ -1,0 +1,28 @@
+.env
+.env.*
+!.env.example
+
+data/
+flask_session/
+*.log
+
+# ── Python ──────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+ve/
+.venv/
+venv/
+env/
+
+# ── not needed at runtime ───────────────────────────────────────────────────
+reference/
+.git/
+.gitignore
+.github/
+.claude/
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
+*.md

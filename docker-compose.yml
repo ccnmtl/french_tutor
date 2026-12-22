@@ -1,0 +1,16 @@
+# Local development stack.
+#
+#     docker compose up --build
+#     open http://localhost:8000
+#
+# Postgres and Keycloak join this file when the database and sign-in land.
+services:
+  web:
+    build:
+      context: .
+    ports:
+      - "${APP_PORT:-8000}:8080"
+    # Optional for now: nothing in the app needs a setting yet.
+    env_file:
+      - path: .env
+        required: false

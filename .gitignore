@@ -38,12 +38,16 @@ __pycache__/
 *.py[cod]
 *$py.class
 .venv/
+ve/
 venv/
 env/
 .pytest_cache/
 .mypy_cache/
 
 # ─── Local user data / temp uploads ─────────────
+# data/ holds exports such as the GenSpark chapters
+data/
+flask_session/
 uploads/
 tmp/
 temp/

@@ -1,33 +1,26 @@
-# Use the official Python base image.
-# List of public images from AWS can be located here:
+# Official Python image, mirrored on the AWS public gallery:
 #   https://gallery.ecr.aws/docker/library/python
+
+
 FROM public.ecr.aws/docker/library/python:3.15-slim-trixie
 
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends build-essential && \
-    apt-get install -y portaudio19-dev
+ENV PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    PORT=8080
 
-# Set the working directory in the container
 WORKDIR /app
 
-RUN mkdir -p /tmp && chmod 1777 /tmp
-
 COPY requirements.txt .
-
-# Upgrade pip
-RUN python -m venv ve
-RUN ./ve/bin/pip install --upgrade pip
-
-# Install dependencies
-RUN ./ve/bin/pip install --no-cache-dir -r requirements.txt
+RUN pip install -r requirements.txt
 
 COPY . .
-RUN rm -rf data/ *.dev.yml .env .dockerignore
 
-EXPOSE 8000
+RUN chmod +x entrypoint.sh \
+    && adduser --system --group --no-create-home app
 
-RUN adduser --system --group django
+USER app
 
-USER django
+EXPOSE 8080
 
-CMD ["make", "runserver"]
+CMD ["./entrypoint.sh"]

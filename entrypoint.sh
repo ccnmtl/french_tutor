@@ -18,4 +18,4 @@ exec gunicorn \
   --timeout 120 \
   --access-logfile - \
   --error-logfile - \
-  app:app
+  french_tutor:app

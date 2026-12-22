@@ -3,7 +3,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from flask import Flask, jsonify, send_from_directory
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = Path(__file__).resolve().parent.parent
 STATIC_DIR = BASE_DIR / "static"
 
 # Local development convenience only.

@@ -1,0 +1,13 @@
+{
+  "name": "french_tutor",
+  "version": "0.1.0",
+  "description": "French AI Tutor",
+  "license": "GPL-3.0-or-later",
+  "private": true,
+  "devDependencies": {
+    "@eslint/js": "~10.0.1",
+    "eslint": "~10.17.0",
+    "eslint-plugin-security": "~4.2.1",
+    "globals": "^17.15.1"
+  }
+}

@@ -21,6 +21,10 @@ def create_app() -> Flask:
     def health():
         return jsonify({"status": "ok"})
 
+    from french_tutor import smoke  # noqa: F401
+    from french_tutor.smoketest import bp as smoketest_bp
+    app.register_blueprint(smoketest_bp)
+
     return app
 
 

@@ -3,6 +3,6 @@ JS_FILES=static/js
 
 MAX_COMPLEXITY=7
 
-all: jenkins
+all: jenkins eslint
 
 include *.mk

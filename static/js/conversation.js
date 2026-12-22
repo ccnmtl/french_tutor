@@ -16,15 +16,14 @@
 // See js/api-key.js — never hardcode a key here.
 const OPENAI_API_KEY = window.getApiKey ? window.getApiKey() : '';
 const REALTIME_URL     = 'wss://api.openai.com/v1/realtime?model=gpt-realtime';
-const CORRECTION_MODEL = 'gpt-4o';
-const EVALUATION_MODEL = 'gpt-4o';
 const MAX_REPEAT       = 2;
 const OUT_SR           = 24000;
 const FALLBACK_MS      = 20000;
 
 /* ─── Chapter context (loaded from ?chapter=ID) ──── */
 const CHAPTER_ID = new URLSearchParams(location.search).get('chapter') || null;
-let chapterCtx = null;   // { title, description, custom_prompt, materials, contextBlock }
+// { title, description, custom_prompt, materials, contextBlock }
+let chapterCtx = null;
 
 /* ─── Prompts ─────────────────────────────────── */
 const SYSTEM_PROMPT = `You are a French language professor named Professeur Dominique. Your primary role is to help an A1-level student improve their spoken French — especially pronunciation and grammar — through interactive oral practice.
@@ -155,11 +154,8 @@ const evalBody         = Q('evalBody');
 const btnCloseModal    = Q('btnCloseModal');
 
 /* ─── Utilities ───────────────────────────────── */
-const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-
-function stripJson(raw) {
-    return raw.replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'').trim();
-}
+const esc = s => String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
 function mdToHtml(md) {
     return md
@@ -319,7 +315,10 @@ function playChunk(buf) {
     setAvatar(true);
     showTutorSpeaking();
     src.onended = () => {
-        if (S.playTime <= ctx.currentTime + 0.05) { setAvatar(false); hideTutorSpeaking(); }
+        if (S.playTime <= ctx.currentTime + 0.05) {
+            setAvatar(false);
+            hideTutorSpeaking();
+        }
     };
 }
 
@@ -329,7 +328,8 @@ function resample(f32in, srcSR) {
     const ratio = srcSR / OUT_SR;
     const out = new Float32Array(Math.floor(f32in.length / ratio));
     for (let i = 0; i < out.length; i++) {
-        const s = i * ratio, lo = Math.floor(s), hi = Math.min(lo+1, f32in.length-1);
+        const s = i * ratio, lo = Math.floor(s),
+            hi = Math.min(lo+1, f32in.length-1);
         out[i] = f32in[lo]*(1-(s-lo)) + f32in[hi]*(s-lo);
     }
     return out;
@@ -350,7 +350,12 @@ async function startMic() {
     ensureCtx();
     try {
         S.stream = await navigator.mediaDevices.getUserMedia({
-            audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+            audio: {
+                channelCount: 1,
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true
+            }
         });
     } catch(err) {
         console.error('[mic]', err);
@@ -358,7 +363,8 @@ async function startMic() {
         return false;
     }
     const ctx = S.audioCtx;
-    S.micSR = (S.stream.getAudioTracks()[0].getSettings().sampleRate) || ctx.sampleRate || 48000;
+    S.micSR = (S.stream.getAudioTracks()[0].getSettings().sampleRate) ||
+        ctx.sampleRate || 48000;
     console.log('[mic] SR =', S.micSR);
     S.micSrc = ctx.createMediaStreamSource(S.stream);
     S.spNode = ctx.createScriptProcessor(4096, 1, 1);
@@ -366,7 +372,10 @@ async function startMic() {
         if (S.ptState !== 'recording') return;
         if (!S.ws || S.ws.readyState !== WebSocket.OPEN) return;
         const raw = evt.inputBuffer.getChannelData(0);
-        S.ws.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: toB64(resample(raw, S.micSR)) }));
+        S.ws.send(JSON.stringify({
+            type: 'input_audio_buffer.append',
+            audio: toB64(resample(raw, S.micSR))
+        }));
     };
     S.micSrc.connect(S.spNode);
     S.spNode.connect(ctx.destination);
@@ -376,16 +385,27 @@ async function startMic() {
 function stopMic() {
     if (S.spNode)  { S.spNode.disconnect();  S.spNode  = null; }
     if (S.micSrc)  { S.micSrc.disconnect();  S.micSrc  = null; }
-    if (S.stream)  { S.stream.getTracks().forEach(t=>t.stop()); S.stream = null; }
+    if (S.stream) {
+        S.stream.getTracks().forEach(t=>t.stop());
+        S.stream = null;
+    }
 }
 
 /* ─── WebSocket ───────────────────────────────── */
 function wsSend(obj) {
-    if (S.ws && S.ws.readyState === WebSocket.OPEN) S.ws.send(JSON.stringify(obj));
+    if (S.ws && S.ws.readyState === WebSocket.OPEN) {
+        S.ws.send(JSON.stringify(obj));
+    }
 }
 function wsSendText(text) {
-    wsSend({ type: 'conversation.item.create',
-        item: { type: 'message', role: 'user', content: [{type: 'input_text',text}] }});
+    wsSend({
+        type: 'conversation.item.create',
+        item: {
+            type: 'message',
+            role: 'user',
+            content: [{type: 'input_text',text}]
+        }
+    });
 }
 
 /* ─── Click-to-toggle recording ──────────────── */
@@ -443,7 +463,7 @@ function commitAudio() {
     const duration = Date.now() - S.recordStartedAt;
     if (duration < MIN_RECORD_MS) {
         stopMic();
-        // Discard whatever was buffered server-side so the next turn starts clean
+        // Discard the server-side buffer so the next turn starts clean
         wsSend({ type: 'input_audio_buffer.clear' });
         S.ptState = 'idle';
         btnSpeak.classList.remove('recording');
@@ -478,7 +498,8 @@ function commitAudio() {
 
 /* ─── Correction agent (via Realtime WS — bypasses CORS) ─── */
 async function runCorrection(utterance) {
-    const prompt = CORRECTION_PROMPT.replace('UTTERANCE_PLACEHOLDER', utterance);
+    const prompt = CORRECTION_PROMPT.replace(
+        'UTTERANCE_PLACEHOLDER', utterance);
     try {
         return await window.OpenAIWS.chatJSON({
             apiKey: OPENAI_API_KEY,
@@ -486,7 +507,10 @@ async function runCorrection(utterance) {
             temperature: 0.6,   // Realtime API minimum
             maxTokens: 800
         });
-    } catch(e) { console.error('[corr]', e); return { has_errors: false, encouragement: 'Keep going!' }; }
+    } catch(e) {
+        console.error('[corr]', e);
+        return { has_errors: false, encouragement: 'Keep going!' };
+    }
 }
 
 async function handleTranscript(utt) {
@@ -532,7 +556,10 @@ async function handleTranscript(utt) {
 
     // Inject the instruction (if any) for THIS turn, then ask for the response.
     if (instruction) wsSendText(instruction);
-    wsSend({ type: 'response.create', response: { output_modalities: ['audio'] } });
+    wsSend({
+        type: 'response.create',
+        response: { output_modalities: ['audio'] }
+    });
 }
 
 /* ─── Evaluation agent (via Realtime WS — bypasses CORS) ─── */
@@ -546,7 +573,10 @@ async function runEval() {
             temperature: 0.6,
             maxTokens: 1500
         });
-    } catch(e) { console.error('[eval]', e); return '## Error\nCould not generate report: ' + e.message; }
+    } catch(e) {
+        console.error('[eval]', e);
+        return '## Error\nCould not generate report: ' + e.message;
+    }
 }
 
 async function endSession() {
@@ -555,7 +585,8 @@ async function endSession() {
     btnSpeak.disabled = true; btnEnd.style.display = 'none';
     setPill('Generating evaluation…', 'busy');
     evalModal.style.display = 'flex';
-    evalBody.innerHTML = '<div class="loading-spin"><i class="fas fa-spinner fa-spin"></i> Generating evaluation…</div>';
+    evalBody.innerHTML = '<div class="loading-spin">' +
+        '<i class="fas fa-spinner fa-spin"></i> Generating evaluation…</div>';
     const report = await runEval();
     evalBody.innerHTML = mdToHtml(report);
     setPill('Session ended', '');
@@ -585,8 +616,9 @@ function onMsg(e) {
         return;
     }
 
-    // Audio transcript (tutor speech as text) — GA renamed to output_audio_transcript
-    if (t === 'response.output_audio_transcript.delta' || t === 'response.audio_transcript.delta') {
+    // Tutor speech transcript — GA renamed it to output_audio_transcript
+    if (t === 'response.output_audio_transcript.delta' ||
+        t === 'response.audio_transcript.delta') {
         tutorBuf.push(msg.delta || '');
         return;
     }
@@ -613,8 +645,13 @@ function onMsg(e) {
         addStudentUtt(utt);
         S.transcript.push({ role: 'student', text: utt });
         const lo = utt.toLowerCase();
-        if (lo.includes('pause please')) { S.paused = true; setPill('Paused', ''); }
-        else if (lo.includes('let\'s continue') && S.paused) { S.paused = false; setPill('Your turn — click to speak', 'active'); }
+        if (lo.includes('pause please')) {
+            S.paused = true;
+            setPill('Paused', '');
+        } else if (lo.includes('let\'s continue') && S.paused) {
+            S.paused = false;
+            setPill('Your turn — click to speak', 'active');
+        }
         handleTranscript(utt);  // runs correction in background
         return;
     }
@@ -622,7 +659,10 @@ function onMsg(e) {
     if (t === 'error') {
         console.error('[ws error]', msg);
         setPill('API error: ' + (msg.error?.message||'?'), '');
-        if (S.ptState === 'processing') { S.ptState = 'idle'; btnSpeak.disabled = false; }
+        if (S.ptState === 'processing') {
+            S.ptState = 'idle';
+            btnSpeak.disabled = false;
+        }
     }
 }
 
@@ -630,7 +670,8 @@ function onMsg(e) {
 async function loadChapterContext() {
     if (!CHAPTER_ID) return null;
     try {
-        const r = await fetch('tables/chapters/' + encodeURIComponent(CHAPTER_ID));
+        const r = await fetch(
+            'tables/chapters/' + encodeURIComponent(CHAPTER_ID));
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const c = await r.json();
         if (!c || c.deleted || c.module !== 'conversation') {
@@ -672,14 +713,17 @@ function buildSystemPrompt() {
         parts.push(`**Chapter description:** ${chapterCtx.description}`);
     }
     if (chapterCtx.custom_prompt && chapterCtx.custom_prompt.trim()) {
-        parts.push('\n**Teacher\'s instructions for this chapter (follow them strictly while keeping the rules above):**');
+        parts.push('\n**Teacher\'s instructions for this chapter ' +
+            '(follow them strictly while keeping the rules above):**');
         parts.push(chapterCtx.custom_prompt.trim());
     }
-    const mats = Array.isArray(chapterCtx.materials) ? chapterCtx.materials : [];
+    const mats = Array.isArray(chapterCtx.materials)
+        ? chapterCtx.materials : [];
     const textMats = mats.filter(m => m.kind === 'text' && m.text);
     const imgMats  = mats.filter(m => m.kind === 'image');
     if (textMats.length) {
-        parts.push('\n**Reference materials (extracted text from teacher uploads — use them to guide the conversation):**');
+        parts.push('\n**Reference materials (extracted text from teacher ' +
+            'uploads — use them to guide the conversation):**');
         textMats.forEach((m, i) => {
             parts.push(`\n[Material ${i+1}: ${m.name}]`);
             parts.push(m.text);
@@ -695,7 +739,8 @@ function buildSystemPrompt() {
 async function connect() {
     btnConnect.style.display = 'none';
     ensureCtx();
-    tutorBuf = []; S.sessionEnded = false; S.transcript = []; S.ptState = 'idle';
+    tutorBuf = []; S.sessionEnded = false;
+    S.transcript = []; S.ptState = 'idle';
 
     // Load chapter context (if any) BEFORE establishing the WS session,
     // because session.update is sent once at connection time.
@@ -735,7 +780,10 @@ async function connect() {
             ? `Bonjour ! Please start the session now with a brief greeting, and let the student know we will focus on this chapter: "${chapterCtx.title}".`
             : 'Bonjour ! Please start the session now with a brief greeting.';
         wsSendText(openingHint);
-        wsSend({ type: 'response.create', response: { output_modalities: ['audio'] } });
+        wsSend({
+            type: 'response.create',
+            response: { output_modalities: ['audio'] }
+        });
 
         S.isConnected = true;
         S.ptState = 'processing';
@@ -794,22 +842,36 @@ function buildDocxXml(entries) {
 
     let body = '';
     // Title
-    body += para('French AI Tutor — Correction Report', { bold: true, size: 32, color: '1D4ED8', space: '120' });
-    body += para('Generated: ' + now, { color: '6B7280', size: 18, space: '200' });
+    body += para('French AI Tutor — Correction Report', {
+        bold: true, size: 32, color: '1D4ED8', space: '120'
+    });
+    body += para('Generated: ' + now, {
+        color: '6B7280', size: 18, space: '200'
+    });
 
     Array.from(entries).forEach((el, idx) => {
         body += para(`Turn ${idx + 1}`, { bold: true, size: 22, color: '1E40AF', space: '60' });
 
         if (el.classList.contains('c-ok')) {
             const head = el.querySelector('.c-head span');
-            body += para('✓ ' + (head ? head.textContent.trim() : 'Great French!'), { color: '166534', bold: true });
+            body += para(
+                '✓ ' + (head ? head.textContent.trim() : 'Great French!'),
+                { color: '166534', bold: true }
+            );
         } else {
             const head = el.querySelector('.c-head span');
-            if (head) body += para('⚠ ' + head.textContent.trim(), { color: '92400E', bold: true });
+            if (head) {
+                body += para('⚠ ' + head.textContent.trim(), {
+                    color: '92400E', bold: true
+                });
+            }
 
             const corrected = el.querySelector('.c-corrected-text');
             if (corrected) {
-                body += para('Corrected:  ' + corrected.textContent.trim(), { color: '0E7490', indent: 360 });
+                body += para(
+                    'Corrected:  ' + corrected.textContent.trim(),
+                    { color: '0E7490', indent: 360 }
+                );
             }
 
             el.querySelectorAll('.c-errors li').forEach(li => {
@@ -818,13 +880,19 @@ function buildDocxXml(entries) {
                 const explain = li.querySelector('.c-explain');
                 const orig = codes[0] ? codes[0].textContent.trim() : '';
                 const corr = codes[1] ? codes[1].textContent.trim() : '';
-                const tp   = type    ? '[' + type.textContent.trim() + '] ' : '';
+                const tp   = type
+                    ? '[' + type.textContent.trim() + '] ' : '';
                 const exp  = explain ? '  ' + explain.textContent.trim() : '';
                 body += para(`${tp}${orig} → ${corr}${exp}`, { indent: 720, color: '374151' });
             });
 
             const pron = el.querySelector('.c-pron');
-            if (pron) body += para('🔊 ' + pron.textContent.replace(/\s+/g,' ').trim(), { color: '1D4ED8', indent: 360 });
+            if (pron) {
+                body += para(
+                    '🔊 ' + pron.textContent.replace(/\s+/g,' ').trim(),
+                    { color: '1D4ED8', indent: 360 }
+                );
+            }
         }
         body += divider();
     });
@@ -854,11 +922,16 @@ async function downloadCorrections() {
     zip.file('word/document.xml', docXml);
     zip.file('word/_rels/document.xml.rels', docRels);
 
-    const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    const blob = await zip.generateAsync({
+        type: 'blob',
+        mimeType: 'application/vnd.openxmlformats-officedocument.' +
+            'wordprocessingml.document'
+    });
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement('a');
     a.href     = url;
-    a.download = 'corrections_' + new Date().toISOString().slice(0,10) + '.docx';
+    a.download = 'corrections_' +
+        new Date().toISOString().slice(0,10) + '.docx';
     a.click();
     URL.revokeObjectURL(url);
 }
@@ -869,16 +942,27 @@ btnDownload.addEventListener('click', downloadCorrections);
 btnConnect.addEventListener('click', connect);
 
 // Single click toggles record on / record off
-btnSpeak.addEventListener('click', e => { e.preventDefault(); toggleRecord(); });
-btnSpeak.addEventListener('touchend', e => { e.preventDefault(); toggleRecord(); }, { passive: false });
+btnSpeak.addEventListener('click', e => {
+    e.preventDefault();
+    toggleRecord();
+});
+btnSpeak.addEventListener('touchend', e => {
+    e.preventDefault();
+    toggleRecord();
+}, { passive: false });
 
 btnEnd.addEventListener('click', () => {
     if (S.sessionEnded) return;
     wsSendText('end session');
-    wsSend({ type: 'response.create', response: { output_modalities: ['audio'] } });
+    wsSend({
+        type: 'response.create',
+        response: { output_modalities: ['audio'] }
+    });
 });
 
-btnCloseModal.addEventListener('click', () => { evalModal.style.display = 'none'; });
+btnCloseModal.addEventListener('click', () => {
+    evalModal.style.display = 'none';
+});
 
 document.addEventListener('click', () => {
     if (S.audioCtx && S.audioCtx.state === 'suspended') S.audioCtx.resume();

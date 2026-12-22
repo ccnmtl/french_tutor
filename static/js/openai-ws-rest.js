@@ -39,7 +39,7 @@
     const DEFAULT_MODEL     = 'gpt-realtime';
     const REQUEST_TIMEOUT   = 60_000;   // 60 s hard timeout per request
 
-    /* ─── Convert chat-completions message → realtime conversation.item.create ─── */
+    /* ─── chat-completions message → realtime conversation.item ─── */
     function toRealtimeItems(messages) {
     // Realtime API distinguishes by role. We collect all "system" content
     // into a single instructions string (passed via session.update), then
@@ -51,29 +51,34 @@
             if (m.role === 'system') {
                 const t = typeof m.content === 'string'
                     ? m.content
-                    : (m.content || []).filter(c => c.type === 'text').map(c => c.text).join('\n');
+                    : (m.content || [])
+                        .filter(c => c.type === 'text')
+                        .map(c => c.text)
+                        .join('\n');
                 systemInstructions += (systemInstructions ? '\n\n' : '') + t;
                 continue;
             }
 
             // Build content array compatible with Realtime API
             const content = [];
+            const textType = m.role === 'assistant' ? 'text' : 'input_text';
 
             if (typeof m.content === 'string') {
                 content.push({
-                    type: m.role === 'assistant' ? 'text' : 'input_text',
+                    type: textType,
                     text: m.content
                 });
             } else if (Array.isArray(m.content)) {
                 for (const part of m.content) {
                     if (part.type === 'text' || part.type === 'input_text') {
                         content.push({
-                            type: m.role === 'assistant' ? 'text' : 'input_text',
+                            type: textType,
                             text: part.text || ''
                         });
                     } else if (part.type === 'image_url') {
-                        // Realtime API expects input_image with image_url (data URL OK)
-                        const url = (part.image_url && part.image_url.url) || part.image_url || '';
+                        // Realtime API expects input_image (data URL OK)
+                        const url = (part.image_url && part.image_url.url) ||
+                            part.image_url || '';
                         content.push({ type: 'input_image', image_url: url });
                     }
                 }
@@ -96,7 +101,6 @@
                 apiKey,
                 model       = DEFAULT_MODEL,
                 messages    = [],
-                temperature = 0.6,
                 maxTokens   = 1500
             } = opts || {};
 
@@ -110,7 +114,9 @@
             try {
                 ws = new WebSocket(url, subs);
             } catch (e) {
-                return reject(new Error('WebSocket constructor failed: ' + e.message));
+                return reject(new Error(
+                    'WebSocket constructor failed: ' + e.message,
+                    { cause: e }));
             }
 
             const { systemInstructions, items } = toRealtimeItems(messages);
@@ -120,8 +126,9 @@
             const timer = setTimeout(() => {
                 if (!settled) {
                     settled = true;
-                    try { ws.close(); } catch {}
-                    reject(new Error('OpenAIWS.chat: request timed out after ' + REQUEST_TIMEOUT + 'ms'));
+                    try { ws.close(); } catch { /* ignore */ }
+                    reject(new Error('OpenAIWS.chat: request timed out after ' +
+                        REQUEST_TIMEOUT + 'ms'));
                 }
             }, REQUEST_TIMEOUT);
 
@@ -129,12 +136,12 @@
                 if (settled) return;
                 settled = true;
                 clearTimeout(timer);
-                try { ws.close(); } catch {}
+                try { ws.close(); } catch { /* ignore */ }
                 if (err) reject(err); else resolve(val);
             };
 
             ws.onopen = () => {
-                // 1) Configure session — text only, no audio, with system instructions
+                // 1) Configure session: text only, with system instructions.
                 //    GA Realtime API requires session.type to be specified.
                 ws.send(JSON.stringify({
                     type: 'session.update',
@@ -142,14 +149,16 @@
                         type: 'realtime',
                         model,
                         output_modalities: ['text'],
-                        instructions: systemInstructions || 'You are a helpful assistant.',
+                        instructions: systemInstructions ||
+                            'You are a helpful assistant.',
                         max_output_tokens: maxTokens
                     }
                 }));
 
                 // 2) Append each prior message as a conversation item
                 for (const item of items) {
-                    ws.send(JSON.stringify({ type: 'conversation.item.create', item }));
+                    ws.send(JSON.stringify(
+                        { type: 'conversation.item.create', item }));
                 }
 
                 // 3) Ask for a response (GA shape: output_modalities)
@@ -173,7 +182,7 @@
                     if (msg.delta) accText += msg.delta;
                     break;
 
-                    // Some server builds use response.content_part.delta for text
+                    // Some builds use response.content_part.delta for text
                 case 'response.content_part.added':
                     // ignore — wait for deltas
                     break;
@@ -181,12 +190,17 @@
                 case 'response.done':
                 case 'response.completed': {
                     // Pull final text if deltas didn't capture it (fallback)
-                    if (!accText && msg.response && Array.isArray(msg.response.output)) {
+                    if (!accText && msg.response &&
+                        Array.isArray(msg.response.output)) {
                         for (const out of msg.response.output) {
                             if (out.content) {
                                 for (const c of out.content) {
-                                    if (c.type === 'text' && c.text) accText += c.text;
-                                    if (c.type === 'output_text' && c.text) accText += c.text;
+                                    if (c.type === 'text' && c.text) {
+                                        accText += c.text;
+                                    }
+                                    if (c.type === 'output_text' && c.text) {
+                                        accText += c.text;
+                                    }
                                 }
                             }
                         }
@@ -196,7 +210,9 @@
                 }
 
                 case 'error': {
-                    const em = (msg.error && (msg.error.message || msg.error.code)) || 'Unknown OpenAI error';
+                    const em = (msg.error &&
+                        (msg.error.message || msg.error.code)) ||
+                        'Unknown OpenAI error';
                     done(new Error('OpenAI: ' + em));
                     break;
                 }
@@ -220,16 +236,11 @@
         });
     }
 
-    function clampTemp(t) {
-    // Realtime API requires temperature in [0.6, 1.2]
-        if (typeof t !== 'number' || isNaN(t)) return 0.8;
-        if (t < 0.6) return 0.6;
-        if (t > 1.2) return 1.2;
-        return t;
-    }
-
     function stripJsonFences(raw) {
-        return String(raw || '').replace(/^```(?:json)?\s*/i, '').replace(/\s*```\s*$/, '').trim();
+        return String(raw || '')
+            .replace(/^```(?:json)?\s*/i, '')
+            .replace(/\s*```\s*$/, '')
+            .trim();
     }
 
     async function chatJSON(opts) {
@@ -241,9 +252,10 @@
             // Try to find the first {...} block
             const m = text.match(/\{[\s\S]*\}/);
             if (m) {
-                try { return JSON.parse(m[0]); } catch {}
+                try { return JSON.parse(m[0]); } catch { /* fall through */ }
             }
-            throw new Error('OpenAIWS.chatJSON: invalid JSON in response — ' + text.slice(0, 200));
+            throw new Error('OpenAIWS.chatJSON: invalid JSON in response — ' +
+                text.slice(0, 200), { cause: e });
         }
     }
 

@@ -18,16 +18,23 @@
 
 (function(global) {
     /* ── Size limits ───────────────────────────────────────── */
-    const TEXT_MAX_BYTES  = 50 * 1024 * 1024;   // 50 MB raw upload for text-bearing docs
-    const IMAGE_MAX_BYTES = 20 * 1024 * 1024;   // 20 MB raw upload for images (compressed after)
-    const IMAGE_TARGET_BYTES = 1 * 1024 * 1024; // aim for ≤ 1 MB after compression
-    const MAX_TEXT_CHARS  = 15000;              // cap extracted text per file (~3k tokens)
+    // Raw upload limit for text-bearing docs
+    const TEXT_MAX_BYTES  = 50 * 1024 * 1024;
+    // Raw upload limit for images (compressed after)
+    const IMAGE_MAX_BYTES = 20 * 1024 * 1024;
+    // Aim for ≤ 1 MB after compression
+    const IMAGE_TARGET_BYTES = 1 * 1024 * 1024;
+    // Cap extracted text per file (~3k tokens)
+    const MAX_TEXT_CHARS  = 15000;
 
     /* ── Image compression knobs ───────────────────────────── */
     const IMG_MAX_EDGE_PX     = 1600;
     const IMG_JPEG_QUALITY    = 0.85;
-    const IMG_MIN_QUALITY     = 0.45;     // floor when iteratively re-compressing
+    const IMG_MIN_QUALITY     = 0.45;     // floor when re-compressing
     const IMG_QUALITY_STEP    = 0.08;
+
+    const DOCX_MIME = 'application/vnd.openxmlformats-officedocument.' +
+        'wordprocessingml.document';
 
     /* ── Helpers ───────────────────────────────────────────── */
     function fileToArrayBuffer(file) {
@@ -36,15 +43,6 @@
             r.onerror = () => reject(r.error);
             r.onload  = () => resolve(r.result);
             r.readAsArrayBuffer(file);
-        });
-    }
-
-    function fileToDataUrl(file) {
-        return new Promise((resolve, reject) => {
-            const r = new FileReader();
-            r.onerror = () => reject(r.error);
-            r.onload  = () => resolve(r.result);
-            r.readAsDataURL(file);
         });
     }
 
@@ -90,7 +88,8 @@
         const buf = await fileToArrayBuffer(file);
         const pdf = await lib.getDocument({ data: buf }).promise;
         const out = [];
-        const maxPages = Math.min(pdf.numPages, 50);     // text-only extraction is cheap, allow more pages
+        // Text-only extraction is cheap, so allow more pages
+        const maxPages = Math.min(pdf.numPages, 50);
         for (let i = 1; i <= maxPages; i++) {
             const page = await pdf.getPage(i);
             const content = await page.getTextContent();
@@ -121,7 +120,10 @@
             const url = URL.createObjectURL(file);
             const img = new Image();
             img.onload  = () => { URL.revokeObjectURL(url); resolve(img); };
-            img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('Failed to decode image')); };
+            img.onerror = () => {
+                URL.revokeObjectURL(url);
+                reject(new Error('Failed to decode image'));
+            };
             img.src = url;
         });
     }
@@ -153,7 +155,7 @@
         canvas.width  = w;
         canvas.height = h;
         const ctx = canvas.getContext('2d');
-        // White background so PNG transparency becomes white in JPEG (avoids ugly black bg)
+        // White background so PNG transparency isn't black in the JPEG
         ctx.fillStyle = '#ffffff';
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(img, 0, 0, w, h);
@@ -171,7 +173,8 @@
 
         // If still too big at min quality, shrink dimensions and retry once
         if (bytes > IMAGE_TARGET_BYTES) {
-            const shrink = Math.sqrt(IMAGE_TARGET_BYTES / bytes) * 0.95;   // small safety margin
+            // 0.95 is a small safety margin
+            const shrink = Math.sqrt(IMAGE_TARGET_BYTES / bytes) * 0.95;
             const w2 = Math.max(320, Math.round(w * shrink));
             const h2 = Math.max(320, Math.round(h * shrink));
             const c2 = document.createElement('canvas');
@@ -194,7 +197,8 @@
             if (existing) {
                 if (existing.dataset.loaded === 'true') return resolve();
                 existing.addEventListener('load', () => resolve());
-                existing.addEventListener('error', () => reject(new Error('Failed to load ' + url)));
+                existing.addEventListener('error',
+                    () => reject(new Error('Failed to load ' + url)));
                 return;
             }
             const s = document.createElement('script');
@@ -210,7 +214,8 @@
         const name = file.name;
         const mime = (file.type || '').toLowerCase();
         const lower = name.toLowerCase();
-        const isImage = mime.startsWith('image/') || /\.(jpe?g|png|gif|webp|bmp)$/i.test(lower);
+        const isImage = mime.startsWith('image/') ||
+            /\.(jpe?g|png|gif|webp|bmp)$/i.test(lower);
 
         // Per-type size limit
         const limit = isImage ? IMAGE_MAX_BYTES : TEXT_MAX_BYTES;
@@ -225,7 +230,8 @@
             try {
                 compressed = await compressImage(file);
             } catch (e) {
-                throw new Error(`Could not process image "${name}": ${e.message}`);
+                throw new Error(`Could not process image "${name}": ${e.message}`,
+                    { cause: e });
             }
             return {
                 name,
@@ -251,13 +257,12 @@
         }
 
         // ── DOCX — extract text only
-        if (mime === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-        || lower.endsWith('.docx')) {
+        if (mime === DOCX_MIME || lower.endsWith('.docx')) {
             const text = await extractDocx(file);
             if (!text) throw new Error(`Could not extract text from "${name}". Is the file empty?`);
             return {
                 name,
-                mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+                mime: DOCX_MIME,
                 size: file.size, kind: 'text', text
             };
         }
@@ -286,14 +291,19 @@
         const files = Array.from(fileList);
         for (let i = 0; i < files.length; i++) {
             const f = files[i];
-            if (onProgress) onProgress({ index: i, total: files.length, file: f, status: 'start' });
+            const progress = { index: i, total: files.length, file: f };
+            if (onProgress) onProgress({ ...progress, status: 'start' });
             try {
                 const item = await extractFile(f);
                 results.push(item);
-                if (onProgress) onProgress({ index: i, total: files.length, file: f, status: 'done' });
+                if (onProgress) onProgress({ ...progress, status: 'done' });
             } catch (e) {
                 errors.push({ file: f, error: e.message });
-                if (onProgress) onProgress({ index: i, total: files.length, file: f, status: 'error', error: e.message });
+                if (onProgress) {
+                    onProgress({
+                        ...progress, status: 'error', error: e.message
+                    });
+                }
             }
         }
         return { results, errors };
@@ -311,7 +321,9 @@
         if (material.kind === 'image') return 'fa-image';
         const m = (material.mime || '').toLowerCase();
         if (m.includes('pdf')) return 'fa-file-pdf';
-        if (m.includes('word') || m.includes('officedocument')) return 'fa-file-word';
+        if (m.includes('word') || m.includes('officedocument')) {
+            return 'fa-file-word';
+        }
         return 'fa-file-lines';
     }
 

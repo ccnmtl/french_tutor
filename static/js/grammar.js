@@ -17,8 +17,6 @@
 // See js/api-key.js — never hardcode a key here.
 const OPENAI_API_KEY = window.getApiKey ? window.getApiKey() : '';
 const REALTIME_URL     = 'wss://api.openai.com/v1/realtime?model=gpt-realtime';
-const CORRECTION_MODEL = 'gpt-4o';
-const EVALUATION_MODEL = 'gpt-4o';
 const OUT_SR           = 24000;
 const FALLBACK_MS      = 20000;
 
@@ -154,11 +152,8 @@ const evalBody         = Q('evalBody');
 const btnCloseModal    = Q('btnCloseModal');
 
 /* ─── Utilities ───────────────────────────────── */
-const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-
-function stripJson(raw) {
-    return raw.replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'').trim();
-}
+const esc = s => String(s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
 function mdToHtml(md) {
     return md
@@ -306,7 +301,9 @@ function renderCorrection(result) {
 /* ─── Audio output ────────────────────────────── */
 function ensureCtx() {
     if (!S.audioCtx) {
-        S.audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: OUT_SR });
+        S.audioCtx = new (window.AudioContext || window.webkitAudioContext)({
+            sampleRate: OUT_SR
+        });
         S.playTime = 0;
     }
 }
@@ -375,9 +372,12 @@ async function startMic() {
 }
 
 function stopMic() {
-    try { S.spNode?.disconnect(); } catch (_) {}
-    try { S.micSrc?.disconnect(); } catch (_) {}
-    if (S.stream) { S.stream.getTracks().forEach(t => t.stop()); S.stream = null; }
+    try { S.spNode?.disconnect(); } catch { /* ignore */ }
+    try { S.micSrc?.disconnect(); } catch { /* ignore */ }
+    if (S.stream) {
+        S.stream.getTracks().forEach(t => t.stop());
+        S.stream = null;
+    }
 }
 
 /* ─── WebSocket helpers ───────────────────────── */
@@ -432,7 +432,8 @@ let tutorBuf = [];
 
 async function runCorrection(utterance) {
     // via Realtime WS — bypasses CORS
-    const prompt = CORRECTION_PROMPT.replace('UTTERANCE_PLACEHOLDER', utterance);
+    const prompt = CORRECTION_PROMPT.replace(
+        'UTTERANCE_PLACEHOLDER', utterance);
     try {
         return await window.OpenAIWS.chatJSON({
             apiKey: OPENAI_API_KEY,
@@ -451,7 +452,7 @@ async function handleCorrectionAndRespond(utterance) {
     const result = await runCorrection(utterance);
     renderCorrection(result);
 
-    let instruction = '';
+    let instruction;
 
     if (result.has_errors) {
         S.correctionStage++;
@@ -470,26 +471,39 @@ async function handleCorrectionAndRespond(utterance) {
         }
     } else {
         if (S.correctionStage > 0) {
-            instruction = '[STUDENT CORRECTED SUCCESSFULLY] The student got it right after correction. Give brief praise then move to a new grammar exercise.';
+            instruction = '[STUDENT CORRECTED SUCCESSFULLY] The student ' +
+                'got it right after correction. Give brief praise then ' +
+                'move to a new grammar exercise.';
         } else {
-            instruction = '[CORRECT ANSWER] The student answered correctly on the first try. Give brief praise then move to a new grammar exercise.';
+            instruction = '[CORRECT ANSWER] The student answered correctly ' +
+                'on the first try. Give brief praise then move to a new ' +
+                'grammar exercise.';
         }
         S.correctionStage = 0; // reset for next utterance
     }
 
     wsSend({
         type: 'conversation.item.create',
-        item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: instruction }] }
+        item: {
+            type: 'message',
+            role: 'user',
+            content: [{ type: 'input_text', text: instruction }]
+        }
     });
-    wsSend({ type: 'response.create', response: { output_modalities: ['audio'] } });
+    wsSend({
+        type: 'response.create',
+        response: { output_modalities: ['audio'] }
+    });
 }
 
 /* ─── Evaluation Agent ────────────────────────── */
 async function runEval() {
-    evalBody.innerHTML = '<div class="loading-spin"><i class="fas fa-spinner fa-spin"></i> Generating evaluation…</div>';
+    evalBody.innerHTML = '<div class="loading-spin">' +
+        '<i class="fas fa-spinner fa-spin"></i> Generating evaluation…</div>';
     evalModal.style.display = '';
     const transcriptText = S.transcript.map(t => `[${t.role.toUpperCase()}] ${t.text}`).join('\n');
-    const prompt = EVAL_PROMPT.replace('TRANSCRIPT_PLACEHOLDER', transcriptText);
+    const prompt = EVAL_PROMPT.replace(
+        'TRANSCRIPT_PLACEHOLDER', transcriptText);
     try {
     // via Realtime WS — bypasses CORS
         const out = await window.OpenAIWS.chat({
@@ -518,10 +532,12 @@ function onMsg(e) {
 
     // Audio chunk — GA uses output_audio.delta
     if (t === 'response.output_audio.delta' || t === 'response.audio.delta') {
-        const ab = Uint8Array.from(atob(msg.delta), c => c.charCodeAt(0)).buffer;
+        const ab = Uint8Array.from(atob(msg.delta), c => c.charCodeAt(0))
+            .buffer;
         playChunk(ab);
 
-    } else if (t === 'response.output_audio_transcript.delta' || t === 'response.audio_transcript.delta') {
+    } else if (t === 'response.output_audio_transcript.delta' ||
+        t === 'response.audio_transcript.delta') {
         tutorBuf.push(msg.delta || '');
 
     } else if (t === 'response.done') {
@@ -559,7 +575,8 @@ function onMsg(e) {
             if (['pause', 'une pause', 'arrêt'].some(w => lower.includes(w))) {
                 S.paused = true;
                 setPill('Paused', '');
-            } else if (['continuer', 'on continue', 'reprendre'].some(w => lower.includes(w)) && S.paused) {
+            } else if (['continuer', 'on continue', 'reprendre']
+                .some(w => lower.includes(w)) && S.paused) {
                 S.paused = false;
                 setPill('Your turn — click to speak', 'active');
             }
@@ -626,9 +643,20 @@ function connect() {
 
         wsSend({
             type: 'conversation.item.create',
-            item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Bonjour ! Commencez la session de grammaire maintenant.' }] }
+            item: {
+                type: 'message',
+                role: 'user',
+                content: [{
+                    type: 'input_text',
+                    text: 'Bonjour ! Commencez la session de grammaire ' +
+                        'maintenant.'
+                }]
+            }
         });
-        wsSend({ type: 'response.create', response: { output_modalities: ['audio'] } });
+        wsSend({
+            type: 'response.create',
+            response: { output_modalities: ['audio'] }
+        });
 
         S.isConnected = true;
         S.ptState = 'processing';
@@ -658,7 +686,8 @@ function connect() {
 function buildDocxXml(entries) {
     const now = new Date().toLocaleString();
     const xmlEsc = s => String(s)
-        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+        .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+        .replace(/"/g,'&quot;');
 
     const para = (text, opts = {}) => {
         const bold   = opts.bold   ? '<w:b/>' : '';
@@ -670,24 +699,38 @@ function buildDocxXml(entries) {
     };
 
     let body = '';
-    body += para('French AI Tutor — Grammar Correction Report', { bold: true, size: 32, color: '1D4ED8', space: '120' });
-    body += para('Generated: ' + now, { color: '6B7280', size: 18, space: '200' });
+    body += para('French AI Tutor — Grammar Correction Report', {
+        bold: true, size: 32, color: '1D4ED8', space: '120'
+    });
+    body += para('Generated: ' + now, {
+        color: '6B7280', size: 18, space: '200'
+    });
 
     Array.from(entries).forEach((el, idx) => {
         body += para(`Turn ${idx + 1}`, { bold: true, size: 22, color: '1E40AF', space: '60' });
         if (el.classList.contains('c-ok')) {
             const head = el.querySelector('.c-head span');
-            body += para('✓ ' + (head ? head.textContent.trim() : 'Correct!'), { color: '166534', bold: true });
+            body += para(
+                '✓ ' + (head ? head.textContent.trim() : 'Correct!'),
+                { color: '166534', bold: true });
         } else {
             const head = el.querySelector('.c-head span');
-            if (head) body += para('⚠ ' + head.textContent.trim(), { color: '92400E', bold: true });
+            if (head) {
+                body += para('⚠ ' + head.textContent.trim(),
+                    { color: '92400E', bold: true });
+            }
             const corrected = el.querySelector('.c-corrected-text');
-            if (corrected) body += para('Corrected: ' + corrected.textContent.trim(), { color: '0E7490', indent: 360 });
+            if (corrected) {
+                body += para('Corrected: ' + corrected.textContent.trim(),
+                    { color: '0E7490', indent: 360 });
+            }
             el.querySelectorAll('.c-errors li').forEach(li => {
-                body += para(li.textContent.trim().replace(/\s+/g,' '), { indent: 360, color: '374151' });
+                body += para(li.textContent.trim().replace(/\s+/g,' '),
+                    { indent: 360, color: '374151' });
             });
             el.querySelectorAll('.c-pron').forEach(p => {
-                body += para(p.textContent.trim(), { indent: 360, color: '6B7280' });
+                body += para(p.textContent.trim(),
+                    { indent: 360, color: '6B7280' });
             });
         }
     });
@@ -722,7 +765,11 @@ async function downloadCorrections() {
     zip.file('word/document.xml', docXml);
     zip.file('word/_rels/document.xml.rels', wordRels);
 
-    const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    const blob = await zip.generateAsync({
+        type: 'blob',
+        mimeType: 'application/vnd.openxmlformats-officedocument.' +
+            'wordprocessingml.document'
+    });
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement('a');
     a.href = url;
@@ -734,16 +781,34 @@ async function downloadCorrections() {
 /* ─── Event wiring ────────────────────────────── */
 btnConnect.addEventListener('click', connect);
 
-btnSpeak.addEventListener('click',    e => { e.preventDefault(); toggleRecord(); });
-btnSpeak.addEventListener('touchend', e => { e.preventDefault(); toggleRecord(); }, { passive: false });
+btnSpeak.addEventListener('click', e => {
+    e.preventDefault();
+    toggleRecord();
+});
+btnSpeak.addEventListener('touchend', e => {
+    e.preventDefault();
+    toggleRecord();
+}, { passive: false });
 
 btnEnd.addEventListener('click', () => {
     if (S.sessionEnded) return;
-    wsSend({ type: 'conversation.item.create', item: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'terminer' }] } });
-    wsSend({ type: 'response.create', response: { output_modalities: ['audio'] } });
+    wsSend({
+        type: 'conversation.item.create',
+        item: {
+            type: 'message',
+            role: 'user',
+            content: [{ type: 'input_text', text: 'terminer' }]
+        }
+    });
+    wsSend({
+        type: 'response.create',
+        response: { output_modalities: ['audio'] }
+    });
 });
 
-btnCloseModal.addEventListener('click', () => { evalModal.style.display = 'none'; });
+btnCloseModal.addEventListener('click', () => {
+    evalModal.style.display = 'none';
+});
 Q('btnDownload').addEventListener('click', downloadCorrections);
 
 document.addEventListener('click', () => {

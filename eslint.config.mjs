@@ -13,6 +13,8 @@ export default [
             sourceType: 'script',
             globals: {
                 ...globals.browser,
+                FileExtract: 'readonly',
+                JSZip: 'readonly',
             },
         },
 
@@ -28,10 +30,13 @@ export default [
             quotes: ['error', 'single'],
             semi: ['error', 'always'],
 
+            // Template literals hold the tutor prompts; exempt until they
+            // move server-side.
             'max-len': [2, {
                 code: 80,
                 tabWidth: 4,
                 ignoreUrls: true,
+                ignoreTemplateLiterals: true,
             }],
 
             'space-before-function-paren': ['error', 'never'],

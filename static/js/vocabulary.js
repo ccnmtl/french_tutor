@@ -17,9 +17,6 @@
 // See js/api-key.js — never hardcode a key here.
 const OPENAI_API_KEY = window.getApiKey ? window.getApiKey() : '';
 const REALTIME_URL     = 'wss://api.openai.com/v1/realtime?model=gpt-realtime';
-const VISION_MODEL     = 'gpt-4o';
-const CORRECTION_MODEL = 'gpt-4o';
-const EVALUATION_MODEL = 'gpt-4o';
 const OUT_SR           = 24000;   // API output sample rate
 const FALLBACK_MS      = 20000;   // safety re-enable timeout
 
@@ -132,11 +129,10 @@ const evalBody         = Q('evalBody');
 const btnCloseModal    = Q('btnCloseModal');
 
 /* ─── Utilities ───────────────────────────────── */
-const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-
-function stripJson(raw) {
-    return raw.replace(/^```(?:json)?\s*/,'').replace(/\s*```$/,'').trim();
-}
+const esc = s => String(s)
+    .replace(/&/g,'&amp;')
+    .replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;');
 
 function mdToHtml(md) {
     return md
@@ -343,7 +339,12 @@ async function startMic() {
     ensureCtx();
     try {
         S.stream = await navigator.mediaDevices.getUserMedia({
-            audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+            audio: {
+                channelCount: 1,
+                echoCancellation: true,
+                noiseSuppression: true,
+                autoGainControl: true
+            }
         });
     } catch (err) {
         console.error('[mic]', err);
@@ -361,7 +362,10 @@ async function startMic() {
         if (S.ptState !== 'recording') return;
         if (!S.ws || S.ws.readyState !== WebSocket.OPEN) return;
         const raw = evt.inputBuffer.getChannelData(0);
-        S.ws.send(JSON.stringify({ type: 'input_audio_buffer.append', audio: toB64Pcm16(resample(raw, S.micSR)) }));
+        S.ws.send(JSON.stringify({
+            type: 'input_audio_buffer.append',
+            audio: toB64Pcm16(resample(raw, S.micSR))
+        }));
     };
     S.micSrc.connect(S.spNode);
     S.spNode.connect(ctx.destination);
@@ -371,12 +375,17 @@ async function startMic() {
 function stopMic() {
     if (S.spNode)  { S.spNode.disconnect();  S.spNode  = null; }
     if (S.micSrc)  { S.micSrc.disconnect();  S.micSrc  = null; }
-    if (S.stream)  { S.stream.getTracks().forEach(t => t.stop()); S.stream = null; }
+    if (S.stream) {
+        S.stream.getTracks().forEach(t => t.stop());
+        S.stream = null;
+    }
 }
 
 /* ─── WebSocket ───────────────────────────────── */
 function wsSend(obj) {
-    if (S.ws && S.ws.readyState === WebSocket.OPEN) S.ws.send(JSON.stringify(obj));
+    if (S.ws && S.ws.readyState === WebSocket.OPEN) {
+        S.ws.send(JSON.stringify(obj));
+    }
 }
 
 /* ─── Click-to-toggle recording ──────────────── */
@@ -437,7 +446,10 @@ function commitAudio() {
     setPill('Processing…', 'busy');
 
     wsSend({ type: 'input_audio_buffer.commit' });
-    wsSend({ type: 'response.create', response: { output_modalities: ['audio'] } });
+    wsSend({
+        type: 'response.create',
+        response: { output_modalities: ['audio'] }
+    });
 
     clearTimeout(S.fallback);
     S.fallback = setTimeout(() => {
@@ -452,7 +464,8 @@ function commitAudio() {
 
 /* ─── Correction agent (via Realtime WS — bypasses CORS) ─── */
 async function runCorrection(utterance) {
-    const prompt = CORRECTION_PROMPT.replace('UTTERANCE_PLACEHOLDER', utterance);
+    const prompt = CORRECTION_PROMPT.replace(
+        'UTTERANCE_PLACEHOLDER', utterance);
     try {
         return await window.OpenAIWS.chatJSON({
             apiKey: OPENAI_API_KEY,
@@ -492,7 +505,9 @@ async function endSession() {
     btnEnd.style.display = 'none';
     setPill('Generating evaluation…', 'busy');
     evalModal.style.display = 'flex';
-    evalBody.innerHTML = '<div class="loading-spin"><i class="fas fa-spinner fa-spin"></i> Generating evaluation report…</div>';
+    evalBody.innerHTML = '<div class="loading-spin">' +
+        '<i class="fas fa-spinner fa-spin"></i> ' +
+        'Generating evaluation report…</div>';
     const report = await runEval();
     evalBody.innerHTML = mdToHtml(report);
     setPill('Session ended', '');
@@ -523,7 +538,8 @@ function onMsg(e) {
     }
 
     // Audio transcript (tutor speech as text) — GA renamed
-    if (t === 'response.output_audio_transcript.delta' || t === 'response.audio_transcript.delta') {
+    if (t === 'response.output_audio_transcript.delta' ||
+        t === 'response.audio_transcript.delta') {
         tutorBuf.push(msg.delta || '');
         return;
     }
@@ -559,7 +575,8 @@ function onMsg(e) {
         const lo = utt.toLowerCase();
         if (['pause','une pause'].some(w => lo.includes(w))) {
             S.paused = true; setPill('Paused', '');
-        } else if (['continuer','on continue'].some(w => lo.includes(w)) && S.paused) {
+        } else if (['continuer','on continue'].some(w => lo.includes(w)) &&
+            S.paused) {
             S.paused = false; setPill('Your turn — click to speak', 'active');
         }
 
@@ -607,13 +624,16 @@ ${qs}
         const parts = ['\n\n---', `**Chapitre actuel:** ${chapterCtx.title || ''}`];
         if (chapterCtx.description) parts.push(`**Description:** ${chapterCtx.description}`);
         if (chapterCtx.custom_prompt && chapterCtx.custom_prompt.trim()) {
-            parts.push('\n**Instructions du professeur pour ce chapitre (à suivre strictement) :**');
+            parts.push('\n**Instructions du professeur pour ce chapitre ' +
+                '(à suivre strictement) :**');
             parts.push(chapterCtx.custom_prompt.trim());
         }
-        const mats = Array.isArray(chapterCtx.materials) ? chapterCtx.materials : [];
+        const mats = Array.isArray(chapterCtx.materials) ?
+            chapterCtx.materials : [];
         const textMats = mats.filter(m => m.kind === 'text' && m.text);
         if (textMats.length) {
-            parts.push('\n**Matériel de référence (texte extrait des fichiers téléversés) :**');
+            parts.push('\n**Matériel de référence ' +
+                '(texte extrait des fichiers téléversés) :**');
             textMats.forEach((m, i) => {
                 parts.push(`\n[Document ${i+1}: ${m.name}]`);
                 parts.push(m.text);
@@ -630,7 +650,8 @@ ${qs}
 async function loadChapter() {
     if (!CHAPTER_ID) return null;
     try {
-        const r = await fetch('tables/chapters/' + encodeURIComponent(CHAPTER_ID));
+        const r = await fetch(
+            'tables/chapters/' + encodeURIComponent(CHAPTER_ID));
         if (!r.ok) throw new Error('HTTP ' + r.status);
         const c = await r.json();
         if (!c || c.deleted || c.module !== 'vocabulary') {
@@ -639,7 +660,7 @@ async function loadChapter() {
         }
         chapterCtx = c;
 
-        // Visual hint on the page (next to the upload section title, if present)
+        // Visual hint next to the upload section title, if present
         const ctxTitle = document.querySelector('.left-card h2, .step-title');
         if (ctxTitle && c.title) {
             const banner = document.createElement('div');
@@ -657,10 +678,18 @@ async function loadChapter() {
         const firstImg = mats.find(m => m.kind === 'image' && m.dataUrl);
         if (firstImg) {
             S.imageData = firstImg.dataUrl;
-            if (typeof imgPreview !== 'undefined' && imgPreview) imgPreview.src = S.imageData;
-            if (typeof uploadZone !== 'undefined' && uploadZone) uploadZone.style.display = 'none';
-            if (typeof previewWrap !== 'undefined' && previewWrap) previewWrap.style.display = '';
-            if (typeof btnAnalyze !== 'undefined' && btnAnalyze) btnAnalyze.disabled = false;
+            if (typeof imgPreview !== 'undefined' && imgPreview) {
+                imgPreview.src = S.imageData;
+            }
+            if (typeof uploadZone !== 'undefined' && uploadZone) {
+                uploadZone.style.display = 'none';
+            }
+            if (typeof previewWrap !== 'undefined' && previewWrap) {
+                previewWrap.style.display = '';
+            }
+            if (typeof btnAnalyze !== 'undefined' && btnAnalyze) {
+                btnAnalyze.disabled = false;
+            }
         }
         return c;
     } catch (e) {
@@ -714,8 +743,12 @@ function connectRealtime(systemPrompt) {
         // Trigger greeting
         wsSend({ type: 'conversation.item.create',
             item: { type: 'message', role: 'user',
-                content: [{ type: 'input_text', text: 'Bonjour ! Commencez la session maintenant.' }] }});
-        wsSend({ type: 'response.create', response: { output_modalities: ['audio'] } });
+                content: [{ type: 'input_text',
+                    text: 'Bonjour ! Commencez la session maintenant.' }] }});
+        wsSend({
+            type: 'response.create',
+            response: { output_modalities: ['audio'] }
+        });
 
         S.isConnected = true;
         S.ptState     = 'processing';   // wait for greeting to finish
@@ -755,7 +788,8 @@ async function analyzeImage() {
         return;
     }
     if (!window.OpenAIWS) {
-        alert('Helper script not loaded (openai-ws-rest.js). Refresh the page.');
+        alert('Helper script not loaded (openai-ws-rest.js). ' +
+            'Refresh the page.');
         btnAnalyze.disabled = false;
         btnAnalyze.innerHTML = '<i class="fas fa-search"></i> Analyze Image';
         return;
@@ -808,16 +842,25 @@ function renderContext(data) {
 
 // Upload
 uploadZone.addEventListener('click', () => fileInput.click());
-uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('over'); });
-uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('over'));
+uploadZone.addEventListener('dragover', e => {
+    e.preventDefault();
+    uploadZone.classList.add('over');
+});
+uploadZone.addEventListener('dragleave',
+    () => uploadZone.classList.remove('over'));
 uploadZone.addEventListener('drop', e => {
     e.preventDefault(); uploadZone.classList.remove('over');
     if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]);
 });
-fileInput.addEventListener('change', () => { if (fileInput.files[0]) loadFile(fileInput.files[0]); });
+fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) loadFile(fileInput.files[0]);
+});
 
 function loadFile(file) {
-    if (!file.type.startsWith('image/')) { alert('Please select an image file.'); return; }
+    if (!file.type.startsWith('image/')) {
+        alert('Please select an image file.');
+        return;
+    }
     const reader = new FileReader();
     reader.onload = ev => {
         S.imageData = ev.target.result;
@@ -871,21 +914,31 @@ function buildDocxXml(entries) {
         `<w:p><w:pPr><w:spacing w:after="40"/></w:pPr><w:r><w:rPr><w:color w:val="4B5563"/></w:rPr><w:t>${'─'.repeat(50)}</w:t></w:r></w:p>`;
 
     let body = '';
-    body += para('French AI Tutor — Correction Report', { bold: true, size: 32, color: '1D4ED8', space: '120' });
-    body += para('Generated: ' + now, { color: '6B7280', size: 18, space: '200' });
+    body += para('French AI Tutor — Correction Report',
+        { bold: true, size: 32, color: '1D4ED8', space: '120' });
+    body += para('Generated: ' + now,
+        { color: '6B7280', size: 18, space: '200' });
 
     Array.from(entries).forEach((el, idx) => {
         body += para(`Turn ${idx + 1}`, { bold: true, size: 22, color: '1E40AF', space: '60' });
 
         if (el.classList.contains('c-ok')) {
             const head = el.querySelector('.c-head span');
-            body += para('✓ ' + (head ? head.textContent.trim() : 'Great French!'), { color: '166534', bold: true });
+            body += para(
+                '✓ ' + (head ? head.textContent.trim() : 'Great French!'),
+                { color: '166534', bold: true });
         } else {
             const head = el.querySelector('.c-head span');
-            if (head) body += para('⚠ ' + head.textContent.trim(), { color: '92400E', bold: true });
+            if (head) {
+                body += para('⚠ ' + head.textContent.trim(),
+                    { color: '92400E', bold: true });
+            }
 
             const corrected = el.querySelector('.c-corrected-text');
-            if (corrected) body += para('Corrected:  ' + corrected.textContent.trim(), { color: '0E7490', indent: 360 });
+            if (corrected) {
+                body += para('Corrected:  ' + corrected.textContent.trim(),
+                    { color: '0E7490', indent: 360 });
+            }
 
             el.querySelectorAll('.c-errors li').forEach(li => {
                 const type    = li.querySelector('.c-type');
@@ -893,13 +946,17 @@ function buildDocxXml(entries) {
                 const explain = li.querySelector('.c-explain');
                 const orig = codes[0] ? codes[0].textContent.trim() : '';
                 const corr = codes[1] ? codes[1].textContent.trim() : '';
-                const tp   = type    ? '[' + type.textContent.trim() + '] ' : '';
+                const tp   = type ? '[' + type.textContent.trim() + '] ' : '';
                 const exp  = explain ? '  ' + explain.textContent.trim() : '';
                 body += para(`${tp}${orig} → ${corr}${exp}`, { indent: 720, color: '374151' });
             });
 
             const pron = el.querySelector('.c-pron');
-            if (pron) body += para('🔊 ' + pron.textContent.replace(/\s+/g,' ').trim(), { color: '1D4ED8', indent: 360 });
+            if (pron) {
+                body += para(
+                    '🔊 ' + pron.textContent.replace(/\s+/g,' ').trim(),
+                    { color: '1D4ED8', indent: 360 });
+            }
         }
         body += divider();
     });
@@ -928,11 +985,16 @@ async function downloadCorrections() {
     zip.file('word/document.xml', docXml);
     zip.file('word/_rels/document.xml.rels', docRels);
 
-    const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    const blob = await zip.generateAsync({
+        type: 'blob',
+        mimeType: 'application/vnd.openxmlformats-officedocument.' +
+            'wordprocessingml.document'
+    });
     const url  = URL.createObjectURL(blob);
     const a    = document.createElement('a');
     a.href     = url;
-    a.download = 'corrections_' + new Date().toISOString().slice(0,10) + '.docx';
+    a.download = 'corrections_' +
+        new Date().toISOString().slice(0,10) + '.docx';
     a.click();
     URL.revokeObjectURL(url);
 }
@@ -940,18 +1002,30 @@ async function downloadCorrections() {
 btnDownload.addEventListener('click', downloadCorrections);
 
 // Push-to-talk → now click-to-toggle
-btnSpeak.addEventListener('click', e => { e.preventDefault(); toggleRecord(); });
-btnSpeak.addEventListener('touchend', e => { e.preventDefault(); toggleRecord(); }, { passive: false });
+btnSpeak.addEventListener('click', e => {
+    e.preventDefault();
+    toggleRecord();
+});
+btnSpeak.addEventListener('touchend', e => {
+    e.preventDefault();
+    toggleRecord();
+}, { passive: false });
 
 // End session
 btnEnd.addEventListener('click', () => {
     if (S.sessionEnded) return;
     wsSend({ type: 'conversation.item.create',
-        item: { type: 'message', role: 'user', content: [{type: 'input_text',text: 'terminer'}] }});
-    wsSend({ type: 'response.create', response: { output_modalities: ['audio'] } });
+        item: { type: 'message', role: 'user',
+            content: [{type: 'input_text',text: 'terminer'}] }});
+    wsSend({
+        type: 'response.create',
+        response: { output_modalities: ['audio'] }
+    });
 });
 
-btnCloseModal.addEventListener('click', () => { evalModal.style.display = 'none'; });
+btnCloseModal.addEventListener('click', () => {
+    evalModal.style.display = 'none';
+});
 
 document.addEventListener('click', () => {
     if (S.audioCtx && S.audioCtx.state === 'suspended') S.audioCtx.resume();

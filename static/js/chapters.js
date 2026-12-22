@@ -127,10 +127,12 @@
             const card = document.createElement('article');
             card.className = 'ch-card';
 
-            const matCount = Array.isArray(c.materials) ? c.materials.length : 0;
+            const matCount = Array.isArray(c.materials)
+                ? c.materials.length
+                : 0;
             const promptLen = (c.custom_prompt || '').length;
 
-            let actions = '';
+            let actions;
             if (MODE === 'teacher') {
                 actions = `
           <button class="btn-secondary-ch" data-act="edit">
@@ -165,14 +167,21 @@
 
             // bind actions
             if (MODE === 'teacher') {
-                card.querySelector('[data-act="edit"]').addEventListener('click', () => openEditor(c));
-                card.querySelector('[data-act="del"]').addEventListener('click', () => {
-                    if (confirm(`Delete chapter "${c.title}"? This cannot be undone.`)) {
+                card.querySelector('[data-act="edit"]')
+                    .addEventListener('click', () => openEditor(c));
+                card.querySelector('[data-act="del"]')
+                    .addEventListener('click', () => {
+                        if (!confirm(`Delete chapter "${c.title}"? This cannot be undone.`)) {
+                            return;
+                        }
                         deleteChapter(c.id)
-                            .then(() => { toast('Chapter deleted', 'ok'); reload(); })
-                            .catch(e => toast('Delete failed: ' + e.message, 'err'));
-                    }
-                });
+                            .then(() => {
+                                toast('Chapter deleted', 'ok');
+                                reload();
+                            })
+                            .catch(e => toast(
+                                'Delete failed: ' + e.message, 'err'));
+                    });
             }
 
             $list.appendChild(card);
@@ -226,7 +235,7 @@
 
             let meta;
             if (m.kind === 'image') {
-                // Show "stored 480 KB · 1600×1200" or with original size if known
+                // "stored 480 KB · 1600×1200", plus original size if known
                 const stored = FileExtract.formatSize(m.size || 0);
                 const dims   = m._dims ? ' · ' + m._dims : '';
                 const orig   = m._origSize && m._origSize > (m.size || 0)
@@ -234,7 +243,7 @@
                     : '';
                 meta = `image · ${stored}${dims}${orig}`;
             } else {
-                // Text-bearing doc: show ONLY extracted text length (we no longer store the original)
+                // Text doc: only the extracted text is stored, not the file
                 const chars = (m.text || '').length;
                 meta = chars
                     ? `${chars.toLocaleString()} chars extracted`
@@ -340,7 +349,8 @@
             e.preventDefault();
             $dropzone.classList.add('dragover');
         });
-        $dropzone.addEventListener('dragleave', () => $dropzone.classList.remove('dragover'));
+        $dropzone.addEventListener('dragleave',
+            () => $dropzone.classList.remove('dragover'));
         $dropzone.addEventListener('drop', e => {
             e.preventDefault();
             $dropzone.classList.remove('dragover');

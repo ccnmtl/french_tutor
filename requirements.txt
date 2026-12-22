@@ -1,5 +1,24 @@
-# Web application dependencies. 
+# Web application dependencies.
 # The command-line reference programs are in reference/requirements.txt.
 Flask==3.1.3
 gunicorn==27.0.1
 python-dotenv==1.2.4
+
+flake8==7.5.0
+bandit==1.9.4
+
+blinker==1.9.0  # Flask
+click==8.5.1  # Flask
+itsdangerous==2.2.0  # Flask
+Jinja2==3.1.6  # Flask
+MarkupSafe==3.0.4  # Flask, Jinja2, Werkzeug
+Werkzeug==3.1.9  # Flask
+mccabe==0.7.0  # flake8
+pycodestyle==2.15.0  # flake8
+pyflakes==4.1.0  # flake8
+PyYAML==6.0.5  # bandit
+rich==15.0.0  # bandit
+stevedore==5.10.0  # bandit
+markdown-it-py==4.4.0  # rich
+mdurl==0.1.2  # markdown-it-py
+Pygments==2.21.0  # rich

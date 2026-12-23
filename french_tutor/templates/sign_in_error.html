@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign-in problem — French AI Tutor</title>
+  <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+  <main class="sign-in-error">
+    {% if reason == 'forbidden' %}
+    <h1>You don't have access</h1>
+    <p>Your account isn't set up for the French AI Tutor. Please contact your instructor.</p>
+    <form method="post" action="/api/auth/logout">
+      <button type="submit" class="btn">Use a different account</button>
+    </form>
+    {% else %}
+    <h1>We couldn't sign you in</h1>
+    {% if reason == 'unavailable' %}
+    <p>The sign-in service isn't responding. Please try again in a few minutes.</p>
+    {% else %}
+    <p>Something went wrong while signing in. Please try again.</p>
+    {% endif %}
+    <a href="/api/auth/login" class="btn">Try again</a>
+    {% endif %}
+  </main>
+</body>
+</html>

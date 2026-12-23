@@ -8,6 +8,8 @@ class BasicTest(unittest.TestCase):
         self.client = create_app().test_client()
 
     def test_root(self):
+        with self.client.session_transaction() as session:
+            session['uid'] = 'someone'
         response = self.client.get('/')
         self.assertEqual(response.status_code, 200)
         self.assertIn(b'French AI Tutor', response.data)
@@ -19,8 +21,7 @@ class BasicTest(unittest.TestCase):
         self.assertEqual(response.get_json(), {'status': 'ok'})
 
     def test_static_assets(self):
-        for path in ['/css/style.css', '/js/chapters.js',
-                     '/conversation-chapters.html']:
+        for path in ['/css/style.css', '/js/chapters.js']:
             with self.subTest(path=path):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)

@@ -36,6 +36,7 @@ jobs:
       - name: Smoke-test the image
         run: |
           docker run -d --name french_tutor-smoke -p 8000:8080 \
+            --env-file .env.example \
             -e SKIP_SCHEMA_CHECK=true french_tutor:ci
           for i in $(seq 1 30); do
             if curl -sf http://127.0.0.1:8000/api/health; then

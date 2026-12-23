@@ -7,7 +7,6 @@ from flask import current_app, session
 
 def start(uid: str, username: str, role: str, id_token: str | None) -> None:
     # New session id on sign-in, so an id planted beforehand is useless.
-    # Must come before clear(): regenerate() skips an empty session.
     current_app.session_interface.regenerate(session)
     session.clear()
     session.update(uid=uid, username=username, role=role, id_token=id_token)

@@ -1,4 +1,3 @@
-"""Keycloak client: Authorization Code + PKCE, confidential."""
 import base64
 import json
 import os
@@ -12,8 +11,7 @@ oauth = OAuth()
 
 def init_app(app) -> None:
     issuer = require('OIDC_ISSUER').rstrip('/')
-    # Only docker compose needs this: there, the container can't reach
-    # Keycloak at the address the browser uses.
+    # Only docker compose needs this
     internal = os.getenv('OIDC_INTERNAL_URL', issuer)
     oauth.init_app(app)
     oauth.register(

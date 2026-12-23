@@ -1,4 +1,5 @@
--- Local only: runs once,
+-- Local only: runs once, on a new data volume.
+CREATE DATABASE frenchtutordb;
 CREATE ROLE french_tutor_export LOGIN PASSWORD 'french_tutor_export_pass';
 
 CREATE ROLE keycloak LOGIN PASSWORD 'keycloak_pass';

@@ -55,5 +55,4 @@ temp/
 
 # A global *.sql ignore would hide these.
 !migrations/*.sql
-!db/*.sql
 !db/init/*.sql

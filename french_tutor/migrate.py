@@ -1,4 +1,4 @@
-"""Apply migrations/*.sql once each. Local development only, not RDS."""
+"""Apply migrations/*.sql once each, in filename order."""
 import psycopg
 
 from french_tutor import BASE_DIR

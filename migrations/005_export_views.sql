@@ -1,4 +1,4 @@
--- Needs the french_tutor_export role: see db/rds-setup.sql.
+-- Run once first: CREATE ROLE french_tutor_export LOGIN PASSWORD '...';
 -- What faculty exports see: masked IDs, students only, no previews.
 CREATE VIEW export_sessions AS
   SELECT s.id AS session_id, s.user_id AS student_uuid, s.module,

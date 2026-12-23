@@ -1,0 +1,125 @@
+{
+  "realm": "CTL",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "roles": {
+    "realm": [
+      {
+        "name": "french_tutor_faculty",
+        "description": "Faculty: manage chapters and practice."
+      },
+      {
+        "name": "french_tutor_student",
+        "description": "Student: practice."
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "ctl-french-tutor",
+      "name": "French Tutor",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "secret": "local-dev-only-not-a-real-secret",
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "redirectUris": [
+        "http://localhost:8000/api/auth/callback"
+      ],
+      "webOrigins": [
+        "http://localhost:8000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "http://localhost:8000/*"
+      }
+    }
+  ],
+  "users": [
+    {
+      "username": "faculty1",
+      "email": "faculty1@example.com",
+      "firstName": "Faculty",
+      "lastName": "Test",
+      "enabled": true,
+      "emailVerified": true,
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "french_tutor_faculty"
+      ]
+    },
+    {
+      "username": "student1",
+      "email": "student1@example.com",
+      "firstName": "StudentOne",
+      "lastName": "Test",
+      "enabled": true,
+      "emailVerified": true,
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "french_tutor_student"
+      ]
+    },
+    {
+      "username": "student2",
+      "email": "student2@example.com",
+      "firstName": "StudentTwo",
+      "lastName": "Test",
+      "enabled": true,
+      "emailVerified": true,
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "french_tutor_student"
+      ]
+    },
+    {
+      "username": "norole",
+      "email": "norole@example.com",
+      "firstName": "NoRole",
+      "lastName": "Test",
+      "enabled": true,
+      "emailVerified": true,
+      "requiredActions": [],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "test1234",
+          "temporary": false
+        }
+      ],
+      "realmRoles": []
+    }
+  ]
+}

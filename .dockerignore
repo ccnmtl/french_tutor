@@ -16,6 +16,8 @@ env/
 
 # ── not needed at runtime ───────────────────────────────────────────────────
 reference/
+db/
+keycloak/
 .git/
 .gitignore
 .github/

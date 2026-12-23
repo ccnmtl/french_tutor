@@ -1,4 +1,3 @@
-"""Exit at startup, naming them, if tables or columns are missing."""
 import os
 import sys
 

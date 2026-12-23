@@ -6,6 +6,8 @@
 # timeout instead of shutting down cleanly.
 set -e
 
+python -m french_tutor.schema
+
 # --no-control-socket: gunicorn 27's control interface puts a socket under
 # $HOME/.gunicorn, and the non-root `app` user has no home directory. Nothing
 # here uses that interface

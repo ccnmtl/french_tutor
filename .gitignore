@@ -18,7 +18,7 @@ Thumbs.db
 *~
 .*.sublime-*
 
-# ─── Node / build artefacts (in case you add tooling later) ─
+# ─── Node / build artefacts ─────────────────────
 node_modules/
 dist/
 build/
@@ -33,7 +33,7 @@ yarn-debug.log*
 yarn-error.log*
 package-lock.json.bak
 
-# ─── Python (only relevant to _src/ reference code) ─
+# ─── Python ─────────────────────────────────────
 __pycache__/
 *.py[cod]
 *$py.class
@@ -52,7 +52,3 @@ uploads/
 tmp/
 temp/
 *.tmp
-
-# ─── Genspark / deploy artefacts ────────────────
-.genspark/
-project.session_state

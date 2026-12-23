@@ -38,6 +38,9 @@ bandit: $(PY_SENTINAL)
 flake8: $(PY_SENTINAL)
 	$(FLAKE8) $(PY_DIRS) --max-complexity=$(MAX_COMPLEXITY) --extend-ignore=$(FLAKE8_IGNORE)
 
+migrate: $(PY_SENTINAL)
+	$(PYTHON) -m french_tutor.migrate
+
 runserver: $(PY_SENTINAL)
 	$(FLASK) --app $(APP) run --debug --host $(INTERFACE) --port $(RUNSERVER_PORT)
 
@@ -51,4 +54,4 @@ clean:
 	rm -rf $(VE)
 	find . -name '*.pyc' -delete
 
-.PHONY: jenkins test bandit flake8 runserver docker docker-shell clean
+.PHONY: jenkins test bandit flake8 migrate runserver docker docker-shell clean

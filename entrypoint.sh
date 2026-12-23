@@ -20,4 +20,4 @@ exec gunicorn \
   --timeout 120 \
   --access-logfile - \
   --error-logfile - \
-  french_tutor:app
+  'french_tutor:create_app()'

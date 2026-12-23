@@ -5,6 +5,11 @@ gunicorn==27.0.1
 python-dotenv==1.2.4
 psycopg==3.3.11
 psycopg-binary==3.3.11
+psycopg-pool==3.3.4
+Authlib==1.10.0
+Flask-Session==0.8.0
+cachelib==0.17.2
+requests==2.34.2
 
 flake8==7.5.0
 bandit==1.9.4
@@ -24,3 +29,13 @@ stevedore==5.10.0  # bandit
 markdown-it-py==4.4.0  # rich
 mdurl==0.1.2  # markdown-it-py
 Pygments==2.21.0  # rich
+cryptography==51.0.1  # Authlib
+joserfc==1.8.0  # Authlib
+cffi==2.1.1  # cryptography
+pycparser==3.12  # cffi
+msgspec==0.23.0  # Flask-Session
+certifi==2026.11.20  # requests
+charset-normalizer==3.5.3  # requests
+idna==3.22  # requests
+urllib3==2.8.1  # requests
+typing_extensions==4.16.0  # psycopg-pool

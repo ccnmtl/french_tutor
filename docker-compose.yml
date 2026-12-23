@@ -30,6 +30,9 @@ services:
       KC_DB_PASSWORD: keycloak_pass
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+      # The browser uses localhost, the web container uses keycloak:8080.
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8083}
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
     ports:
       - "127.0.0.1:${KEYCLOAK_PORT:-8083}:8080"
     volumes:
@@ -61,7 +64,14 @@ services:
     env_file:
       - path: .env
         required: false
-    environment: *database
+    environment:
+      <<: *database
+      SECRET_KEY: local-dev-only
+      APP_BASE_URL: http://localhost:${APP_PORT:-8000}
+      OIDC_ISSUER: http://localhost:${KEYCLOAK_PORT:-8083}/realms/CTL
+      OIDC_INTERNAL_URL: http://keycloak:8080/realms/CTL
+      OIDC_CLIENT_ID: ctl-french-tutor
+      OIDC_CLIENT_SECRET: local-dev-only-not-a-real-secret
     depends_on:
       migrate:
         condition: service_completed_successfully

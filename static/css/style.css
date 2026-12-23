@@ -161,6 +161,51 @@ a:hover {
   background: rgba(74,122,181,0.08);
 }
 
+.nav-user {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: 1rem;
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+}
+
+.nav-links:has(+ .nav-user) {
+  margin-left: auto;
+}
+
+.nav-user button {
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.nav-user button:hover {
+  color: var(--accent-blue);
+}
+
+.sign-in-error {
+  max-width: 32rem;
+  margin: 20vh auto 0;
+  padding: 0 1.5rem;
+  text-align: center;
+}
+
+.sign-in-error p {
+  margin: 1rem 0 1.5rem;
+}
+
+.sign-in-error .btn {
+  background: var(--accent-blue);
+  color: #fff;
+  text-decoration: none;
+  cursor: pointer;
+}
+
 /* ── Buttons ── */
 .btn {
   display: inline-flex;

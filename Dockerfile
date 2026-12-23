@@ -17,7 +17,8 @@ RUN pip install -r requirements.txt
 COPY . .
 
 RUN chmod +x entrypoint.sh \
-    && adduser --system --group --no-create-home app
+    && adduser --system --group --no-create-home app \
+    && install -d -o app -g app flask_session
 
 USER app
 
